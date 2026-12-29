@@ -1,0 +1,39 @@
+# secrets: never upload
+KEYS.txt
+HF_TOKEN.txt
+.env*
+kaggle.json
+access_token*
+client_secret*.json
+youtube_token*.json
+*.log
+
+# large or downloaded files
+tools/
+__pycache__/
+output/
+backup_before_rename/
+scenes/
+clips/
+videos/*/images/
+videos/*/clips/
+videos/*/tries/
+videos/*/work/
+videos/*/*.png
+videos/*/*.jpg
+videos/*/*.mp4
+channel/tries/
+kaggle/*.ipynb
+
+# other people's videos, kept only for study
+demo/
+
+# personal working state
+brain/ideas.json
+brain/settings.json
+brain/trends.json
+
+# unreleased stories (this repository is public)
+videos/
+brain/history.json
+docs/

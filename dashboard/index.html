@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ur-Latn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mano Studio</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#1b2028;--soft:#5b6573;--line:#d5dbe2;--mano:#e8751a;--mano-ink:#a84b05;--blue:#2368b8;--good:#1f7a4d;--bad:#b3321f;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#14181e;--card:#1e242c;--ink:#edf0f4;--soft:#a3aebb;--line:#343d49;--mano:#f08a35;--mano-ink:#ffb072;--blue:#7fb6f5;--good:#6fcf9d;--bad:#ff9180;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main,header{max-width:1120px;margin:auto;padding:0 20px}header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding-top:20px;padding-bottom:16px}
+h1{font-size:24px;margin:0;flex:1}h2{font-size:18px;margin:32px 0 12px}h3{font-size:17px;margin:0}p{margin:4px 0}.soft{color:var(--soft);font-size:14px}
+button,textarea,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 14px;min-height:40px}
+button:hover{border-color:var(--soft)}button:disabled{opacity:.5;cursor:default}button.main{background:var(--mano);border-color:var(--mano);color:#1b1006;font-weight:600}button.no{color:var(--bad)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1;min-width:200px}
+#now{border-left:5px solid var(--line)}#now.busy{border-left-color:var(--mano)}.top{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+.item{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.video{display:grid;grid-template-columns:84px 1fr auto;gap:16px;align-items:center;margin-bottom:12px}.thumb{width:84px;aspect-ratio:9/16;object-fit:cover;border-radius:8px;background:var(--line);display:block}
+.steps{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--soft);margin-top:6px}.done{color:var(--good)}.cur{color:var(--mano-ink);font-weight:600}
+label.sw{display:flex;gap:10px;padding:8px 0;cursor:pointer}label.sw input{width:20px;height:20px;accent-color:var(--mano);flex:none;margin-top:2px}
+dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:min(1080px,96vw);max-height:94vh;padding:20px}dialog::backdrop{background:#000a}
+.detail{display:grid;grid-template-columns:270px 1fr;gap:20px;margin-top:14px}.detail video{width:100%;border-radius:10px;background:#000}
+.scene{display:grid;grid-template-columns:130px 1fr;gap:14px;margin-bottom:12px}.scene img,.scene video{width:130px;aspect-ratio:9/16;object-fit:cover;border-radius:8px;background:var(--line)}
+.scene label{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}.none{width:130px;aspect-ratio:9/16;border:1px dashed var(--line);border-radius:8px;display:grid;place-items:center;font-size:14px;color:var(--soft);text-align:center}
+#msg{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:9}
+@media(max-width:760px){.top,.detail{grid-template-columns:1fr}.video{grid-template-columns:64px 1fr}.thumb{width:64px}.video>.row{grid-column:1/-1}.scene{grid-template-columns:90px 1fr}.scene img,.scene video,.none{width:90px}.detail>div:first-child{max-width:270px}}
+</style></head><body>
+<header><h1>Mano Studio</h1><span class="soft" id="keys"></span></header>
+<main>
+<section class="box" id="now" aria-live="polite"></section>
+<div class="top" style="margin-top:16px">
+<section class="box"><label for="idea"><h3>Naya idea</h3></label><p class="soft">Kisi bhi zuban mein likhein. Claude is se 8 scenes ki kahani banayega.</p>
+<textarea id="idea" rows="3" maxlength="600" placeholder="Maslan: Mano gym jata hai magar sirf sheeshe mein khud ko dekhta hai"></textarea>
+<div class="row" style="margin-top:10px"><button class="main" data-a="add-run">Kahani banao</button><button data-a="add">Sirf save karein</button><button data-a="surprise">Claude khud soche</button></div></section>
+<section class="box"><h3>Control</h3><div id="sets"></div></section></div>
+<section><div class="row"><h2 class="grow">Ideas aur trending topics</h2><button data-a="trends">Trending topics dhundo</button></div><div class="box" id="ideas"></div></section>
+<section><h2>Aap ke OK ka intezar</h2><div id="wait"></div></section>
+<section><h2>Ban rahi hain</h2><div id="making"></div></section>
+<section><h2>Post ke liye tayyar</h2><div id="ready"></div></section>
+<section><details><summary style="cursor:pointer;margin:32px 0 12px">Reject ki hui kahaniyan</summary><div id="rejected"></div></details></section>
+<section style="padding-bottom:60px"><h2>Haal ka kaam</h2><div class="box" id="recent"></div></section>
+</main><dialog id="dlg" aria-label="Video ki tafseel"></dialog><div id="msg" role="status" hidden></div>
+<script>
+const $=q=>document.querySelector(q),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
+let S=null,open=null,dirty=false,seen={},timer;
+function say(t){$("#msg").textContent=t;$("#msg").hidden=false;clearTimeout(timer);timer=setTimeout(()=>$("#msg").hidden=true,4500)}
+async function post(name,data={}){try{const r=await fetch("/api/"+name,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});const j=await r.json();if(!r.ok){say(j.error);return false}S=j;draw();return true}catch{say("Dashboard band hai. Dashboard.bat dobara kholein.");return false}}
+function put(q,html){if(seen[q]!==html){seen[q]=html;$(q).innerHTML=html}}
+const btn=(a,t,c="",x="")=>`<button class="${c}" data-a="${a}" ${x}>${t}</button>`;
+const busy=(vid,kind)=>[S.current,...S.queue].some(j=>j&&j.vid===vid&&(!kind||j.kind===kind));
+const NEXT={images:"Tasveerein banao",clips:"Clips banao",render:"Video jodo"};
+function next(v){const id=`data-v="${v.id}"`;
+ if(v.stage==="needs_owner")return btn("ok","OK karein","main",id)+btn("reject","Reject","no",id);
+ if(v.stage==="rejected")return btn("ok","Wapas OK karein","",id);
+ if(v.stage==="final_ok")return btn("pub","Post ke liye OK","main",id);
+ if(v.stage==="ready")return btn("unpub","OK wapas lein","",id);
+ return busy(v.id)?`<button disabled>Kaam chal raha hai</button>`:btn("run",NEXT[v.stage],"main",id+` data-s="${v.stage}"`)}
+function steps(v){const o=["needs_owner","images","clips","render","final_ok","ready"],at=o.indexOf(v.stage);if(at<0)return"";
+ return `<div class="steps">`+["Kahani OK",`Tasveerein ${v.images}/8`,`Clips ${v.clips}/8`,"Video","Aap ka OK"].map((t,i)=>`<span class="${i<at?"done":i===at?"cur":""}">${i<at?"✓ ":""}${t}</span>`).join("")+"</div>"}
+function card(v){const im=v.scenes.find(s=>s.image);return `<article class="box video">${im?`<img class="thumb" src="${im.image}" alt="">`:`<div class="thumb"></div>`}
+ <div><h3>${esc(v.title)}</h3><p class="soft">${esc(v.summary)}</p>${v.backup?`<p class="cur">Backup AI (Groq) ne likhi hai, ghaur se parhein</p>`:""}${steps(v)}</div><div class="row">${next(v)}${btn("open","Kholein","",`data-v="${v.id}"`)}</div></article>`}
+const list=(a,t)=>a.length?a.map(card).join(""):`<p class="soft">${t}</p>`;
+function draw(){const c=S.current,by=(...s)=>S.videos.filter(v=>s.includes(v.stage)),name=j=>esc(S.videos.find(v=>v.id===j.vid)?.title||"");
+ $("#now").classList.toggle("busy",!!c);
+ put("#now",(c?`<div class="row"><div class="grow"><h3>${c.label}</h3><p class="soft">${name(c)} ${Math.floor((S.now-c.started)/60)} minute se. ${esc(c.log.at(-1)||"Shuru ho raha hai")}</p></div>${btn("stop","Rokein","no",`data-i="${c.id}"`)}</div>`:`<h3>Abhi koi kaam nahi chal raha</h3><p class="soft">Naya idea likhein, ya neeche kisi video ka agla button dabayein.</p>`)+
+  S.queue.map(j=>`<div class="item"><span class="grow">Agla: ${j.label} ${name(j)}</span>${btn("stop","Hatayein","",`data-i="${j.id}"`)}</div>`).join(""));
+ put("#keys",Object.entries(S.keys).map(([k,v])=>v?`${k}: key maujood`:`${k}: key nahi hai (KEYS.txt)`).join(" · ")+" · YouTube: abhi nahi jura");
+ put("#sets",[["auto_trends","Roz naye trending topics dhunde","Din mein aik dafa, jab dashboard khula ho."],["auto_story","Sab se ache topic par kahani bhi likhe","Sirf rozana wali talash ke baad."],["auto_ok","Claude khud kahani OK kare","Band ho to har kahani aap se poochi jayegi."],["auto_make","OK ke baad sab khud banta jaye","Tasveerein, clips aur video baghair button ke."]].map(([k,t,d])=>`<label class="sw"><input type="checkbox" data-set="${k}" ${S.settings[k]?"checked":""}><span>${t}<br><span class="soft">${d}</span></span></label>`).join("")+`<p class="soft">Post hamesha aap ke aakhri OK ke baad hi hogi.</p>`);
+ const ids=S.ideas.filter(i=>i.status!=="done");
+ put("#ideas",ids.length?ids.map(i=>`<div class="item"><div class="grow">${i.topic?`<h3>${esc(i.topic)}</h3>`:""}${esc(i.text)}${i.why?`<p class="soft">${esc(i.why)} ${/^https?:\/\//.test(i.source)?`<a href="${esc(i.source)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue)">Source</a>`:""}</p>`:""}</div>${i.status==="writing"?`<span class="cur">Likhi ja rahi hai</span>`:btn("idea-run","Kahani banao","",`data-i="${i.id}"`)+btn("idea-del","Hatayein","no",`data-i="${i.id}"`)}</div>`).join(""):`<p class="soft">Koi saved idea nahi. Upar likh kar "Sirf save karein" dabayein.</p>`);
+ put("#wait",list(by("needs_owner","final_ok"),"Aap ke OK ke liye kuch baqi nahi."));put("#making",list(by("images","clips","render"),"Abhi koi video ban nahi rahi."));
+ put("#ready",list(by("ready"),"Abhi koi video post ke liye tayyar nahi."));put("#rejected",list(by("rejected"),"Koi nahi."));
+ put("#recent",S.recent.length?S.recent.map(j=>`<div class="item"><span class="grow">${name(j)||(j.kind==="trends"?"Trending topics":"Kahani")}</span><span class="soft">${esc(j.result)}</span></div>`).join(""):`<p class="soft">Dashboard khulne ke baad ka kaam yahan nazar aayega.</p>`);
+ if(open)detail()}
+function detail(force){const v=S.videos.find(v=>v.id===open);if(!v||(dirty&&!force))return;const id=`data-v="${v.id}"`,b=busy(v.id),locked=["needs_owner","rejected"].includes(v.stage);
+ const html=`<div class="row"><h2 class="grow" style="margin:0">${esc(v.title)}</h2>${btn("close","Band karein")}</div>
+ <div class="detail"><div>${v.video?`<video src="${v.video}" controls playsinline></video><p class="soft">${v.is_draft?"Yeh draft hai, final nahi.":"Final video"}</p>`:`<p class="soft">Video abhi nahi bani.</p>`}
+ <div class="row">${next(v)}${!locked&&v.images===8&&v.stage==="clips"?btn("run","Draft video banao","",id+` data-s="render" ${b?"disabled":""}`):""}${locked?"":btn("reject","Kahani reject","no",id+(b?" disabled":""))}</div>
+ <p>${esc(v.summary)}</p>${v.idea?`<p class="soft">Aap ka idea: ${esc(v.idea)}</p>`:""}<p class="soft">Editor: ${v.score}/50. ${esc(v.comment)}</p></div>
+ <div>${v.scenes.map(s=>`<div class="box scene" data-n="${s.n}"><div>${s.clip?`<video src="${s.clip}" ${s.image?`poster="${s.image}"`:""} controls muted loop playsinline preload="none"></video>`:s.image?`<img src="${s.image}" alt="Scene ${s.n}">`:`<div class="none">Tasveer<br>baqi</div>`}</div>
+ <div><h3>Scene ${s.n}</h3><label>Tasveer<textarea name="image" rows="3">${esc(s.image_text)}</textarea></label><label>Harkat<textarea name="motion" rows="2">${esc(s.motion)}</textarea></label><label>Caption (khali bhi ho sakta hai)<textarea name="caption" rows="1">${esc(s.caption)}</textarea></label>
+ <div class="row">${btn("save","Save","",id)}${s.image&&!locked?btn("redo","Tasveer dobara","",id+` data-k="images" ${b?"disabled":""}`):""}${s.clip&&!locked?btn("redo","Clip dobara","",id+` data-k="clips" ${b?"disabled":""}`):""}</div></div></div>`).join("")}</div></div>`;
+ if(force||seen.dlg!==html){const top=$("#dlg").scrollTop;seen.dlg=html;$("#dlg").innerHTML=html;$("#dlg").scrollTop=top}}
+const sceneData=(b,v)=>({vid:v,scene:+b.dataset.n,...Object.fromEntries([...b.querySelectorAll("textarea")].map(t=>[t.name,t.value]))});
+document.addEventListener("input",e=>{const b=e.target.closest(".scene");if(b){dirty=true;b.dataset.dirty=1}});
+document.addEventListener("change",e=>{if(e.target.dataset.set)post("setting",{name:e.target.dataset.set,value:e.target.checked})});
+async function saveAll(v){for(const b of document.querySelectorAll(".scene[data-dirty]")){if(!await post("scene",sceneData(b,v)))return false;delete b.dataset.dirty}dirty=false;detail(true);return true}
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v,i=+b.dataset.i,box=b.closest(".scene");
+ if(a==="add"||a==="add-run"){if(await post("idea_add",{text:$("#idea").value,run:a==="add-run"})){$("#idea").value="";say(a==="add"?"Idea save ho gaya":"Claude kahani likh raha hai, 2 se 5 minute lagenge")}}
+ else if(a==="surprise"){if(await post("surprise"))say("Claude khud kahani soch raha hai")}
+ else if(a==="trends"){if(await post("trends"))say("Claude internet par topics dhund raha hai")}
+ else if(a==="idea-run")post("idea_run",{id:i});else if(a==="idea-del"){if(confirm("Yeh idea hata dein?"))post("idea_delete",{id:i})}
+ else if(a==="stop")post("stop",{id:i});
+ else if(a==="open"){open=v;dirty=false;detail(true);$("#dlg").showModal();$("#dlg").scrollTop=0}
+ else if(a==="close"){if(!dirty||confirm("Tabdeeli save nahi hui. Phir bhi band karein?"))$("#dlg").close()}
+ else if(a==="save"){if(await saveAll(v))say("Save ho gaya. Nayi tasveer ya clip ke liye dobara wala button dabayein.")}
+ else{if(dirty&&!await saveAll(v))return;
+  if(a==="ok")post("status",{vid:v,status:"approved"});else if(a==="reject")post("status",{vid:v,status:"rejected"});
+  else if(a==="pub")post("publish_ok",{vid:v,ok:true});else if(a==="unpub")post("publish_ok",{vid:v,ok:false});
+  else if(a==="run")post("run",{vid:v,step:b.dataset.s});
+  else if(a==="redo"&&confirm(b.dataset.k==="images"?"Nayi tasveer banegi aur is scene ka clip bhi dobara banana hoga. Theek hai?":"Naya clip aaj ki free limit istemal karega. Theek hai?"))post("redo",{vid:v,scene:+box.dataset.n,kind:b.dataset.k})}});
+$("#dlg").addEventListener("cancel",e=>{if(dirty&&!confirm("Tabdeeli save nahi hui. Phir bhi band karein?"))e.preventDefault()});
+$("#dlg").addEventListener("close",()=>{open=null;dirty=false;seen.dlg=null;$("#dlg").innerHTML=""});
+async function tick(){try{S=await(await fetch("/api/state")).json();draw()}catch{say("Dashboard band hai. Dashboard.bat dobara kholein.")}setTimeout(tick,2500)}tick();
+</script></body></html>

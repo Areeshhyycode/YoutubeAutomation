@@ -1,0 +1,8 @@
+gradio_client
+httpx
+imageio-ffmpeg
+kaggle
+numpy
+pillow
+scipy
+soundfile

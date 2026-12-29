@@ -1,0 +1,6 @@
+# Copy this file to KEYS.txt and fill it in. KEYS.txt must never be uploaded or shared.
+CLOUDFLARE_ACCOUNT_ID=
+CLOUDFLARE_API_TOKEN=
+HF_TOKEN=
+GROQ_API_KEY=
+KAGGLE_API_TOKEN=
