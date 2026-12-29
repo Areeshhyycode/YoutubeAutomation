@@ -5,8 +5,9 @@ Makes short, silent cat comedies for the **Evil Mano and Lilu Show**, from idea 
 1. `trends.py` finds current topics and turns them into ideas (Claude with web search).
 2. `story.py` writes stories, has a second reviewer score them and keeps the best (Claude, with Groq as backup).
 3. `images.py` draws the 8 scenes (FLUX.2 klein on Cloudflare Workers AI).
-4. `clips.py` animates them (Wan 2.2 on Hugging Face).
+4. `clips.py` animates them (Wan 2.2 on Hugging Face), or `kaggle_clips.py` does it on Kaggle.
 5. `render.py` joins the clips and adds music, sound effects and captions.
+6. `seo.py` writes the title, description and tags.
 
 `Dashboard.bat` opens the control panel on this computer at http://127.0.0.1:8765. Nothing is published without the owner's final OK.
 

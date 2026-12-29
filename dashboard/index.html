@@ -51,7 +51,8 @@ function next(v){const id=`data-v="${v.id}"`;
  if(v.stage==="rejected")return btn("ok","Wapas OK karein","",id);
  if(v.stage==="final_ok")return btn("pub","Post ke liye OK","main",id);
  if(v.stage==="ready")return btn("unpub","OK wapas lein","",id);
- return busy(v.id)?`<button disabled>Kaam chal raha hai</button>`:btn("run",NEXT[v.stage],"main",id+` data-s="${v.stage}"`)}
+ if(v.stage==="clips"&&v.on_kaggle)return `<button disabled>Kaggle par ${v.on_kaggle} clips ban rahe hain</button>`;
+ return busy(v.id)?`<button disabled>Kaam chal raha hai</button>`:btn("run",NEXT[v.stage],"main",id+` data-s="${v.stage}"`)+(v.stage==="clips"?btn("run","Kaggle par banao","",id+` data-s="kaggle"`):"")}
 function steps(v){const o=["needs_owner","images","clips","render","final_ok","ready"],at=o.indexOf(v.stage);if(at<0)return"";
  return `<div class="steps">`+["Kahani OK",`Tasveerein ${v.images}/8`,`Clips ${v.clips}/8`,"Video","Aap ka OK"].map((t,i)=>`<span class="${i<at?"done":i===at?"cur":""}">${i<at?"✓ ":""}${t}</span>`).join("")+"</div>"}
 function card(v){const im=v.scenes.find(s=>s.image);return `<article class="box video">${im?`<img class="thumb" src="${im.image}" alt="">`:`<div class="thumb"></div>`}
@@ -73,7 +74,9 @@ function detail(force){const v=S.videos.find(v=>v.id===open);if(!v||(dirty&&!for
  const html=`<div class="row"><h2 class="grow" style="margin:0">${esc(v.title)}</h2>${btn("close","Band karein")}</div>
  <div class="detail"><div>${v.video?`<video src="${v.video}" controls playsinline></video><p class="soft">${v.is_draft?"Yeh draft hai, final nahi.":"Final video"}</p>`:`<p class="soft">Video abhi nahi bani.</p>`}
  <div class="row">${next(v)}${!locked&&v.images===8&&v.stage==="clips"?btn("run","Draft video banao","",id+` data-s="render" ${b?"disabled":""}`):""}${locked?"":btn("reject","Kahani reject","no",id+(b?" disabled":""))}</div>
- <p>${esc(v.summary)}</p>${v.idea?`<p class="soft">Aap ka idea: ${esc(v.idea)}</p>`:""}<p class="soft">Editor: ${v.score}/50. ${esc(v.comment)}</p></div>
+ <p>${esc(v.summary)}</p>${v.idea?`<p class="soft">Aap ka idea: ${esc(v.idea)}</p>`:""}<p class="soft">Editor: ${v.score}/50. ${esc(v.comment)}</p>
+ ${v.seo?`<h3>YouTube ke liye</h3>${[["Title",v.seo.best],["Description",v.seo.description],["Tags",v.seo.tags.join(", ")]].map(([k,t])=>`<label class="soft">${k}<textarea readonly rows="${k==="Title"?2:4}">${esc(t)}</textarea></label>${btn("copy","Copy "+k)}`).join("")}<p class="soft">Thumbnail: ${esc(v.seo.thumbnail_text)}</p>`:""}
+ ${locked?"":btn("run",v.seo?"Title dobara likho":"Title aur description likho","",id+` data-s="seo" ${b?"disabled":""}`)}</div>
  <div>${v.scenes.map(s=>`<div class="box scene" data-n="${s.n}"><div>${s.clip?`<video src="${s.clip}" ${s.image?`poster="${s.image}"`:""} controls muted loop playsinline preload="none"></video>`:s.image?`<img src="${s.image}" alt="Scene ${s.n}">`:`<div class="none">Tasveer<br>baqi</div>`}</div>
  <div><h3>Scene ${s.n}</h3><label>Tasveer<textarea name="image" rows="3">${esc(s.image_text)}</textarea></label><label>Harkat<textarea name="motion" rows="2">${esc(s.motion)}</textarea></label><label>Caption (khali bhi ho sakta hai)<textarea name="caption" rows="1">${esc(s.caption)}</textarea></label>
  <div class="row">${btn("save","Save","",id)}${s.image&&!locked?btn("redo","Tasveer dobara","",id+` data-k="images" ${b?"disabled":""}`):""}${s.clip&&!locked?btn("redo","Clip dobara","",id+` data-k="clips" ${b?"disabled":""}`):""}</div></div></div>`).join("")}</div></div>`;
@@ -87,6 +90,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]")
  else if(a==="surprise"){if(await post("surprise"))say("Claude khud kahani soch raha hai")}
  else if(a==="trends"){if(await post("trends"))say("Claude internet par topics dhund raha hai")}
  else if(a==="idea-run")post("idea_run",{id:i});else if(a==="idea-del"){if(confirm("Yeh idea hata dein?"))post("idea_delete",{id:i})}
+ else if(a==="copy"){const t=b.previousElementSibling.querySelector("textarea");await navigator.clipboard.writeText(t.value);say("Copy ho gaya")}
  else if(a==="stop")post("stop",{id:i});
  else if(a==="open"){open=v;dirty=false;detail(true);$("#dlg").showModal();$("#dlg").scrollTop=0}
  else if(a==="close"){if(!dirty||confirm("Tabdeeli save nahi hui. Phir bhi band karein?"))$("#dlg").close()}

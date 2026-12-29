@@ -54,6 +54,13 @@ def media(vid, path):
     return f"/media/{vid}/{path.relative_to(VIDEOS / vid).as_posix()}?v={int(path.stat().st_mtime)}" if path else None
 
 
+PENDING = VIDEOS / "kaggle_job.json"
+
+
+def on_kaggle(vid):
+    return sum(n.startswith(vid) for n in load(PENDING, {"names": []})["names"])
+
+
 def describe(vid):
     folder, s = VIDEOS / vid, load(story_path(vid), {})
     scenes, made = [], 0
@@ -77,7 +84,7 @@ def describe(vid):
         stage = "ready" if s.get("publish_ok") else "final_ok"
     return {"id": vid, "title": s["title"], "summary": s["summary_roman_urdu"], "idea": s.get("idea", ""), "stage": stage,
             "approved_by": s.get("approved_by"), "backup": s.get("written_by") == "groq", "score": s["review"].get("total"), "comment": s["review"].get("comment_roman_urdu", ""),
-            "images": images, "clips": clips, "scenes": scenes,
+            "images": images, "clips": clips, "scenes": scenes, "seo": s.get("seo"), "on_kaggle": on_kaggle(vid),
             "video": media(vid, final if fresh else draft if draft.exists() else None), "is_draft": not fresh}
 
 
@@ -95,7 +102,7 @@ def state():
 
 
 # ---------- jobs, one at a time ----------
-LABEL = {"trends": "Trending topics dhunde ja rahe hain", "story": "Kahani likhi ja rahi hai", "images": "Tasveerein ban rahi hain", "clips": "Clips ban rahe hain", "render": "Video jud rahi hai"}
+LABEL = {"kaggle": "Clips Kaggle ko bheje ja rahe hain", "seo": "Title aur description likhe ja rahe hain", "trends": "Trending topics dhunde ja rahe hain", "story": "Kahani likhi ja rahi hai", "images": "Tasveerein ban rahi hain", "clips": "Clips ban rahe hain", "render": "Video jud rahi hai"}
 
 
 def enqueue(kind, vid=None, idea=None, seed=None, daily=False):
@@ -147,7 +154,12 @@ def finish(job, code):
         if job["daily"] and new and settings()["auto_story"]:
             enqueue("story", idea=new[0])
         return
+    if kind in ("kaggle", "seo"):
+        job["result"] = job["log"][-1] if job["log"] else "Ho gaya"
+        return
     d = describe(vid)
+    if kind == "render" and not d["seo"]:
+        enqueue("seo", vid)
     if kind == "images":
         job["result"] = f"{d['images']}/8 tasveerein tayyar"
     elif kind == "clips":
@@ -169,13 +181,16 @@ def worker():
             job = current = queue.pop(0)
             job["started"] = time.time()
             args = [job["idea"]["text"] if job["idea"] else ""] if job["kind"] == "story" else [] if job["kind"] == "trends" else [job["vid"]] + ([str(job["seed"])] if job["seed"] else [])
+            script = "kaggle_clips.py" if job["kind"] == "kaggle" else f"{job['kind']}.py"
+            if job["kind"] == "kaggle":
+                args = ["submit", job["vid"]]
             set_idea(job["idea"], status="writing")
         code = 1
         try:
             if job["kind"] == "render":
                 with lock:
                     change_story(job["vid"], publish_ok=False)
-            job["proc"] = subprocess.Popen([sys.executable, str(ROOT / f"{job['kind']}.py"), *args], cwd=ROOT, env=env, stdout=subprocess.PIPE,
+            job["proc"] = subprocess.Popen([sys.executable, str(ROOT / script), *args], cwd=ROOT, env=env, stdout=subprocess.PIPE,
                                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
                                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             if job["stopped"]:
@@ -204,6 +219,21 @@ def daily():
                 store(SETTINGS, {**s, "last_trends": today})
                 enqueue("trends", daily=True)
         time.sleep(60)
+
+
+def collect():
+    """Every ten minutes, bring home clips that Kaggle has finished, then join the videos that became complete."""
+    while True:
+        if PENDING.exists():
+            names = load(PENDING, {"names": []})["names"]
+            subprocess.run([sys.executable, str(ROOT / "kaggle_clips.py"), "fetch"], cwd=ROOT, capture_output=True, stdin=subprocess.DEVNULL,
+                           env={**os.environ, "PYTHONUTF8": "1"}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if not PENDING.exists():
+                with lock:
+                    for vid in sorted({n.split("_")[0] for n in names}):
+                        if describe(vid)["stage"] == "render":
+                            enqueue("render", vid)
+        time.sleep(600)
 
 
 def kill(job):
@@ -250,9 +280,9 @@ def act(name, d):
         change_story(vid, publish_ok=bool(d["ok"]))
     elif name == "run":
         v = describe(vid)
-        if d["step"] not in ("images", "clips", "render") or v["stage"] in ("needs_owner", "rejected"):
+        if d["step"] not in ("images", "clips", "render", "kaggle", "seo") or v["stage"] in ("needs_owner", "rejected"):
             raise ValueError("Pehle kahani OK karein")
-        if d["step"] != "images" and v["images"] < 8:
+        if d["step"] not in ("images", "seo") and v["images"] < 8:
             raise ValueError("Pehle 8 tasveerein banni chahiye")
         enqueue(d["step"], vid)
     elif name == "redo":
@@ -364,6 +394,7 @@ if __name__ == "__main__":
         raise SystemExit
     store(IDEAS, [{**i, "status": "new" if i["status"] == "writing" else i["status"]} for i in load(IDEAS, [])])
     threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=collect, daemon=True).start()
     if "--no-daily" not in sys.argv:
         threading.Thread(target=daily, daemon=True).start()
     print(f"Mano Studio chal raha hai: {URL}\nYeh window khuli rakhein. Band karne se kaam ruk jayega.", flush=True)
