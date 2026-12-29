@@ -24,3 +24,10 @@
 - End on an image, not a trail-off. Where it fits, the last frame leads back into the first one, so that the video loops.
 - The story stands alone: a viewer who has never seen the cats understands it.
 - Specific beats big: one crooked slipper is funnier than a whole messy house.
+
+# Things the picture AI draws badly, so never build a story on them
+
+- Statues, snow figures, toys or pictures of cats (they come out as real cats), and more than two cats in any scene.
+- Clocks showing a certain time, photographs, screens, mirrors, writing, maps or numbers.
+- Exact small details, such as one missing ear, a precise count, or something held in the mouth.
+- The joke must work with big, simple shapes: a cat, a piece of furniture, a box, food, a door, a blanket.

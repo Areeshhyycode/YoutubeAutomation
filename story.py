@@ -58,12 +58,12 @@ def claude_exe():
 used_backup = False
 
 
-def ask(system, prompt, schema, tools=""):
+def ask(system, prompt, schema, tools="", model=MODEL):
     """One AI call that returns data matching the schema. Groq steps in when Claude cannot answer."""
     global used_backup
     if not used_backup and os.environ.get("AI") != "groq":
         try:
-            return ask_claude(system, prompt, schema, tools)
+            return ask_claude(system, prompt, schema, tools, model)
         except RuntimeError as e:
             if tools or not key("GROQ_API_KEY"):  # Groq's web search returned years-old "trends", so it only writes stories
                 raise SystemExit(f"Claude se jawab nahi mila: {e}")
@@ -72,10 +72,10 @@ def ask(system, prompt, schema, tools=""):
     return ask_groq(system, prompt, schema)
 
 
-def ask_claude(system, prompt, schema, tools):
+def ask_claude(system, prompt, schema, tools, model):
     """Claude has no tools unless they are named."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
-    cmd = [claude_exe(), "-p", "--model", MODEL, "--tools", tools, *(["--allowedTools", tools] if tools else []), "--strict-mcp-config", "--setting-sources", "",
+    cmd = [claude_exe(), "-p", "--model", model, "--tools", tools, *(["--allowedTools", tools] if tools else []), "--strict-mcp-config", "--setting-sources", "",
            "--no-session-persistence", "--system-prompt", system, "--output-format", "json", "--json-schema", json.dumps(schema)]
     error = ""
     for attempt in range(3):

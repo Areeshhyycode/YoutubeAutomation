@@ -8,8 +8,9 @@ Makes short, silent cat comedies for the **Evil Mano and Lilu Show**, from idea 
 4. `clips.py` animates them (Wan 2.2 on Hugging Face), or `kaggle_clips.py` does it on Kaggle.
 5. `render.py` joins the clips and adds music, sound effects and captions.
 6. `seo.py` writes the title, description and tags.
+7. `youtube.py` uploads through the official YouTube API, at most one video a day.
 
-`Dashboard.bat` opens the control panel on this computer at http://127.0.0.1:8765. Nothing is published without the owner's final OK.
+`Dashboard.bat` opens the control panel on this computer at http://127.0.0.1:8765. The autopilot makes one video a day; every automatic step can be switched off there.
 
 ## Setup (Windows)
 

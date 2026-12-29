@@ -34,6 +34,7 @@ dialog{border:0;border-radius:14px;background:var(--bg);color:var(--ink);width:m
 <section><h2>Aap ke OK ka intezar</h2><div id="wait"></div></section>
 <section><h2>Ban rahi hain</h2><div id="making"></div></section>
 <section><h2>Post ke liye tayyar</h2><div id="ready"></div></section>
+<section><h2>Post ho chuki</h2><div id="posted"></div></section>
 <section><details><summary style="cursor:pointer;margin:32px 0 12px">Reject ki hui kahaniyan</summary><div id="rejected"></div></details></section>
 <section style="padding-bottom:60px"><h2>Haal ka kaam</h2><div class="box" id="recent"></div></section>
 </main><dialog id="dlg" aria-label="Video ki tafseel"></dialog><div id="msg" role="status" hidden></div>
@@ -48,26 +49,28 @@ const busy=(vid,kind)=>[S.current,...S.queue].some(j=>j&&j.vid===vid&&(!kind||j.
 const NEXT={images:"Tasveerein banao",clips:"Clips banao",render:"Video jodo"};
 function next(v){const id=`data-v="${v.id}"`;
  if(v.stage==="needs_owner")return btn("ok","OK karein","main",id)+btn("reject","Reject","no",id);
+ if(v.stage==="posted")return `<a href="https://youtu.be/${esc(v.youtube.id)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue)">YouTube par dekhein</a>`;
  if(v.stage==="rejected")return btn("ok","Wapas OK karein","",id);
  if(v.stage==="final_ok")return btn("pub","Post ke liye OK","main",id);
  if(v.stage==="ready")return btn("unpub","OK wapas lein","",id);
  if(v.stage==="clips"&&v.on_kaggle)return `<button disabled>Kaggle par ${v.on_kaggle} clips ban rahe hain</button>`;
  return busy(v.id)?`<button disabled>Kaam chal raha hai</button>`:btn("run",NEXT[v.stage],"main",id+` data-s="${v.stage}"`)+(v.stage==="clips"?btn("run","Kaggle par banao","",id+` data-s="kaggle"`):"")}
-function steps(v){const o=["needs_owner","images","clips","render","final_ok","ready"],at=o.indexOf(v.stage);if(at<0)return"";
+function steps(v){const o=["needs_owner","images","clips","render","final_ok","ready","posted"],at=o.indexOf(v.stage);if(at<0)return"";
  return `<div class="steps">`+["Kahani OK",`Tasveerein ${v.images}/8`,`Clips ${v.clips}/8`,"Video","Aap ka OK"].map((t,i)=>`<span class="${i<at?"done":i===at?"cur":""}">${i<at?"✓ ":""}${t}</span>`).join("")+"</div>"}
 function card(v){const im=v.scenes.find(s=>s.image);return `<article class="box video">${im?`<img class="thumb" src="${im.image}" alt="">`:`<div class="thumb"></div>`}
- <div><h3>${esc(v.title)}</h3><p class="soft">${esc(v.summary)}</p>${v.backup?`<p class="cur">Backup AI (Groq) ne likhi hai, ghaur se parhein</p>`:""}${steps(v)}</div><div class="row">${next(v)}${btn("open","Kholein","",`data-v="${v.id}"`)}</div></article>`}
+ <div><h3>${esc(v.title)}</h3><p class="soft">${esc(v.summary)}</p>${v.backup?`<p class="cur">Backup AI (Groq) ne likhi hai, ghaur se parhein</p>`:""}${v.auto?`<p class="cur">Autopilot</p>`:""}${warn(v)}${steps(v)}</div><div class="row">${next(v)}${btn("open","Kholein","",`data-v="${v.id}"`)}</div></article>`}
+const warn=v=>Object.keys(v.problems).length?`<p class="soft"><b>Tasveeron mein masla:</b> ${Object.entries(v.problems).slice(0,2).map(([n,p])=>`Scene ${n}: ${esc(p)}`).join(" ")} Is liye autopilot ruk gaya. Aap "Kholein" se theek kar sakti hain.</p>`:"";
 const list=(a,t)=>a.length?a.map(card).join(""):`<p class="soft">${t}</p>`;
 function draw(){const c=S.current,by=(...s)=>S.videos.filter(v=>s.includes(v.stage)),name=j=>esc(S.videos.find(v=>v.id===j.vid)?.title||"");
  $("#now").classList.toggle("busy",!!c);
  put("#now",(c?`<div class="row"><div class="grow"><h3>${c.label}</h3><p class="soft">${name(c)} ${Math.floor((S.now-c.started)/60)} minute se. ${esc(c.log.at(-1)||"Shuru ho raha hai")}</p></div>${btn("stop","Rokein","no",`data-i="${c.id}"`)}</div>`:`<h3>Abhi koi kaam nahi chal raha</h3><p class="soft">Naya idea likhein, ya neeche kisi video ka agla button dabayein.</p>`)+
   S.queue.map(j=>`<div class="item"><span class="grow">Agla: ${j.label} ${name(j)}</span>${btn("stop","Hatayein","",`data-i="${j.id}"`)}</div>`).join(""));
- put("#keys",Object.entries(S.keys).map(([k,v])=>v?`${k}: key maujood`:`${k}: key nahi hai (KEYS.txt)`).join(" · ")+" · YouTube: abhi nahi jura");
- put("#sets",[["auto_trends","Roz naye trending topics dhunde","Din mein aik dafa, jab dashboard khula ho."],["auto_story","Sab se ache topic par kahani bhi likhe","Sirf rozana wali talash ke baad."],["auto_ok","Claude khud kahani OK kare","Band ho to har kahani aap se poochi jayegi."],["auto_make","OK ke baad sab khud banta jaye","Tasveerein, clips aur video baghair button ke."]].map(([k,t,d])=>`<label class="sw"><input type="checkbox" data-set="${k}" ${S.settings[k]?"checked":""}><span>${t}<br><span class="soft">${d}</span></span></label>`).join("")+`<p class="soft">Post hamesha aap ke aakhri OK ke baad hi hogi.</p>`);
+ put("#keys",Object.entries(S.keys).map(([k,v])=>v?`${k}: key maujood`:`${k}: key nahi hai (KEYS.txt)`).join(" · "));
+ put("#sets",[["autopilot","Autopilot: roz 1 video khud banaye","Aap kuch na karein to bhi. Reject ki hui kahani kabhi nahi banegi."],["auto_upload","Video khud YouTube par upload ho","Sirf woh jin ki tasveerein check mein pass hon. Rozana 1."],["auto_trends","Roz naye trending topics dhunde","Din mein aik dafa, jab dashboard khula ho."],["auto_story","Sab se ache topic par kahani bhi likhe","Sirf rozana wali talash ke baad."],["auto_ok","Claude khud kahani OK kare","Band ho to har kahani aap se poochi jayegi."],["auto_make","OK ke baad sab khud banta jaye","Tasveerein, clips aur video baghair button ke."]].map(([k,t,d])=>`<label class="sw"><input type="checkbox" data-set="${k}" ${S.settings[k]?"checked":""}><span>${t}<br><span class="soft">${d}</span></span></label>`).join("")+(S.keys.YouTube?"":btn("yt","YouTube jorein")));
  const ids=S.ideas.filter(i=>i.status!=="done");
  put("#ideas",ids.length?ids.map(i=>`<div class="item"><div class="grow">${i.topic?`<h3>${esc(i.topic)}</h3>`:""}${esc(i.text)}${i.why?`<p class="soft">${esc(i.why)} ${/^https?:\/\//.test(i.source)?`<a href="${esc(i.source)}" target="_blank" rel="noopener noreferrer" style="color:var(--blue)">Source</a>`:""}</p>`:""}</div>${i.status==="writing"?`<span class="cur">Likhi ja rahi hai</span>`:btn("idea-run","Kahani banao","",`data-i="${i.id}"`)+btn("idea-del","Hatayein","no",`data-i="${i.id}"`)}</div>`).join(""):`<p class="soft">Koi saved idea nahi. Upar likh kar "Sirf save karein" dabayein.</p>`);
  put("#wait",list(by("needs_owner","final_ok"),"Aap ke OK ke liye kuch baqi nahi."));put("#making",list(by("images","clips","render"),"Abhi koi video ban nahi rahi."));
- put("#ready",list(by("ready"),"Abhi koi video post ke liye tayyar nahi."));put("#rejected",list(by("rejected"),"Koi nahi."));
+ put("#ready",list(by("ready"),"Abhi koi video post ke liye tayyar nahi."));put("#posted",list(by("posted"),"Abhi kuch post nahi hua."));put("#rejected",list(by("rejected"),"Koi nahi."));
  put("#recent",S.recent.length?S.recent.map(j=>`<div class="item"><span class="grow">${name(j)||(j.kind==="trends"?"Trending topics":"Kahani")}</span><span class="soft">${esc(j.result)}</span></div>`).join(""):`<p class="soft">Dashboard khulne ke baad ka kaam yahan nazar aayega.</p>`);
  if(open)detail()}
 function detail(force){const v=S.videos.find(v=>v.id===open);if(!v||(dirty&&!force))return;const id=`data-v="${v.id}"`,b=busy(v.id),locked=["needs_owner","rejected"].includes(v.stage);
@@ -91,6 +94,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]")
  else if(a==="trends"){if(await post("trends"))say("Claude internet par topics dhund raha hai")}
  else if(a==="idea-run")post("idea_run",{id:i});else if(a==="idea-del"){if(confirm("Yeh idea hata dein?"))post("idea_delete",{id:i})}
  else if(a==="copy"){const t=b.previousElementSibling.querySelector("textarea");await navigator.clipboard.writeText(t.value);say("Copy ho gaya")}
+ else if(a==="yt"){if(await post("yt_connect"))say("Google ka page khulega, wahan apna channel wala account chunein")}
  else if(a==="stop")post("stop",{id:i});
  else if(a==="open"){open=v;dirty=false;detail(true);$("#dlg").showModal();$("#dlg").scrollTop=0}
  else if(a==="close"){if(!dirty||confirm("Tabdeeli save nahi hui. Phir bhi band karein?"))$("#dlg").close()}

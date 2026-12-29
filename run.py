@@ -3,6 +3,10 @@
 Usage: python run.py ["optional idea"]
 If an approved story still needs images, that one is finished first.
 """
+import utils.clients
+import utils.http_session
+import utils.transport
+import utils.session
 import json
 
 import images, story

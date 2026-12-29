@@ -1,7 +1,6 @@
 # secrets: never upload
 KEYS.txt
 HF_TOKEN.txt
-.env*
 kaggle.json
 access_token*
 client_secret*.json
@@ -37,3 +36,5 @@ brain/trends.json
 videos/
 brain/history.json
 docs/
+config.bat
+node_modules

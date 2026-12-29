@@ -28,7 +28,7 @@ def store(path, data):
 
 
 def settings():
-    return {"auto_trends": True, "auto_story": True, "auto_ok": True, "auto_make": False, **load(SETTINGS, {})}
+    return {"autopilot": True, "auto_upload": True, "auto_trends": True, "auto_story": True, "auto_ok": True, "auto_make": False, **load(SETTINGS, {})}
 
 
 def story_path(vid):
@@ -72,7 +72,9 @@ def describe(vid):
     images, clips = sum(bool(x["image"]) for x in scenes), sum(bool(x["clip"]) for x in scenes)
     final, draft = folder / "video.mp4", folder / "draft.mp4"
     fresh = final.exists() and clips == 8 and final.stat().st_mtime >= max(made, s.get("edited_at", 0))
-    if s["status"] != "approved":
+    if s.get("youtube"):
+        stage = "posted"
+    elif s["status"] != "approved":
         stage = s["status"]
     elif images < 8:
         stage = "images"
@@ -84,8 +86,13 @@ def describe(vid):
         stage = "ready" if s.get("publish_ok") else "final_ok"
     return {"id": vid, "title": s["title"], "summary": s["summary_roman_urdu"], "idea": s.get("idea", ""), "stage": stage,
             "approved_by": s.get("approved_by"), "backup": s.get("written_by") == "groq", "score": s["review"].get("total"), "comment": s["review"].get("comment_roman_urdu", ""),
-            "images": images, "clips": clips, "scenes": scenes, "seo": s.get("seo"), "on_kaggle": on_kaggle(vid),
+            "images": images, "clips": clips, "scenes": scenes, "seo": s.get("seo"), "auto": s.get("auto", False), "youtube": s.get("youtube"),
+            "problems": {k: p for k, p in s.get("image_check", {}).items() if p != "ok"}, "checked": len(s.get("image_check", {})) == 8, "on_kaggle": on_kaggle(vid),
             "video": media(vid, final if fresh else draft if draft.exists() else None), "is_draft": not fresh}
+
+
+def connected():
+    return (ROOT / "youtube_token.json").exists()
 
 
 def state():
@@ -98,11 +105,11 @@ def state():
     show = lambda j: {k: j[k] for k in ("id", "kind", "vid", "label", "log", "result", "started")}
     return {"ideas": load(IDEAS, []), "videos": videos, "settings": settings(), "current": show(current) if current else None,
             "queue": [show(j) for j in queue], "recent": [show(j) for j in recent[-6:]][::-1], "now": time.time(),
-            "keys": {"tasveerein": bool(key("CLOUDFLARE_ACCOUNT_ID") and key("CLOUDFLARE_API_TOKEN")), "clips": bool(key("HF_TOKEN")), "backup (Groq)": bool(key("GROQ_API_KEY"))}}
+            "keys": {"tasveerein": bool(key("CLOUDFLARE_ACCOUNT_ID") and key("CLOUDFLARE_API_TOKEN")), "clips": bool(key("HF_TOKEN")), "backup (Groq)": bool(key("GROQ_API_KEY")), "YouTube": connected()}}
 
 
 # ---------- jobs, one at a time ----------
-LABEL = {"kaggle": "Clips Kaggle ko bheje ja rahe hain", "seo": "Title aur description likhe ja rahe hain", "trends": "Trending topics dhunde ja rahe hain", "story": "Kahani likhi ja rahi hai", "images": "Tasveerein ban rahi hain", "clips": "Clips ban rahe hain", "render": "Video jud rahi hai"}
+LABEL = {"youtube": "YouTube ka kaam ho raha hai", "kaggle": "Clips Kaggle ko bheje ja rahe hain", "seo": "Title aur description likhe ja rahe hain", "trends": "Trending topics dhunde ja rahe hain", "story": "Kahani likhi ja rahi hai", "images": "Tasveerein ban rahi hain", "clips": "Clips ban rahe hain", "render": "Video jud rahi hai"}
 
 
 def enqueue(kind, vid=None, idea=None, seed=None, daily=False):
@@ -154,7 +161,7 @@ def finish(job, code):
         if job["daily"] and new and settings()["auto_story"]:
             enqueue("story", idea=new[0])
         return
-    if kind in ("kaggle", "seo"):
+    if kind in ("kaggle", "seo", "youtube"):
         job["result"] = job["log"][-1] if job["log"] else "Ho gaya"
         return
     d = describe(vid)
@@ -180,7 +187,7 @@ def worker():
                 wake.wait()
             job = current = queue.pop(0)
             job["started"] = time.time()
-            args = [job["idea"]["text"] if job["idea"] else ""] if job["kind"] == "story" else [] if job["kind"] == "trends" else [job["vid"]] + ([str(job["seed"])] if job["seed"] else [])
+            args = [job["idea"]["text"] if job["idea"] else ""] if job["kind"] == "story" else [] if job["kind"] == "trends" else [job["vid"] or "connect"] + ([str(job["seed"])] if job["seed"] else [])
             script = "kaggle_clips.py" if job["kind"] == "kaggle" else f"{job['kind']}.py"
             if job["kind"] == "kaggle":
                 args = ["submit", job["vid"]]
@@ -210,6 +217,58 @@ def worker():
             recent.append(job)
 
 
+tried = {}  # (day, video, step) -> how often the autopilot started it
+
+
+def autopilot(today):
+    """Take the next step of today's video. Nothing the owner rejected or the picture check failed goes further by itself."""
+    videos = [describe(p.parent.name) for p in VIDEOS.glob("[0-9][0-9][0-9][0-9]/story.json")]
+
+    def start(step, v, limit):
+        n = tried.get((today, v["id"], step), 0)
+        if n >= limit:
+            return False
+        tried[today, v["id"], step] = n + 1
+        enqueue(step, v["id"])
+        return True
+
+    # at most one upload a day; a video the owner approved goes first
+    if connected() and not any(v["youtube"] and v["youtube"]["date"] == today for v in videos):
+        for v in sorted(videos, key=lambda v: (v["stage"] != "ready", v["id"])):
+            if v["seo"] and (v["stage"] == "ready" or v["stage"] == "final_ok" and settings()["auto_upload"] and v["checked"] and not v["problems"]):
+                if start("youtube", v, 2):
+                    return
+    for v in videos:
+        if not v["auto"]:
+            continue
+        if v["stage"] == "images" or v["stage"] == "clips" and not v["checked"]:
+            if start("images", v, 2):
+                return
+        elif v["problems"]:
+            continue  # waits for the owner
+        elif v["stage"] == "clips" and not v["on_kaggle"]:
+            if start("clips", v, 1) or not PENDING.exists() and start("kaggle", v, 2):
+                return
+        elif v["stage"] == "render":
+            if start("render", v, 2):
+                return
+        elif v["stage"] == "final_ok" and not v["seo"]:
+            if start("seo", v, 2):
+                return
+    # one good new video a day: the furthest along, then the best score
+    chosen = settings().get("chosen", {})
+    if chosen.get("day") != today:
+        chosen = {"day": today, "ids": []}
+    if any(not describe(i)["problems"] for i in chosen["ids"] if (VIDEOS / i / "story.json").exists()) or len(chosen["ids"]) >= 3:
+        return
+    free = [v for v in videos if not v["auto"] and not v["problems"]]
+    pool = [v for v in free if v["stage"] in ("images", "clips", "render")] or [v for v in free if v["stage"] == "needs_owner" and not v["backup"]]
+    if pool:
+        v = max(pool, key=lambda v: (v["clips"], v["images"], v["score"] or 0))
+        change_story(v["id"], auto=True, **({"status": "approved", "approved_by": "autopilot"} if v["stage"] == "needs_owner" else {}))
+        store(SETTINGS, {**settings(), "chosen": {"day": today, "ids": chosen["ids"] + [v["id"]]}})
+
+
 def daily():
     """Once a day, while the dashboard is open, look for new topics."""
     while True:
@@ -218,6 +277,11 @@ def daily():
             if s["auto_trends"] and s.get("last_trends") != today:
                 store(SETTINGS, {**s, "last_trends": today})
                 enqueue("trends", daily=True)
+            if s["autopilot"] and not queue and not current:
+                try:
+                    autopilot(today)
+                except Exception as e:
+                    print("autopilot:", e, flush=True)
         time.sleep(60)
 
 
@@ -265,6 +329,8 @@ def act(name, d):
             store(IDEAS, [i for i in load(IDEAS, []) if i["id"] != idea["id"]])
     elif name == "trends":
         enqueue("trends")
+    elif name == "yt_connect":
+        enqueue("youtube")
     elif name == "surprise":
         enqueue("story")
     elif name == "status":
@@ -310,7 +376,7 @@ def act(name, d):
             raise ValueError("Tasveer aur harkat khali nahi ho sakti")
         change_story(vid, scenes=data["scenes"], publish_ok=False, edited_at=time.time())
     elif name == "setting":
-        if d["name"] not in ("auto_trends", "auto_story", "auto_ok", "auto_make"):
+        if d["name"] not in ("autopilot", "auto_upload", "auto_trends", "auto_story", "auto_ok", "auto_make"):
             raise ValueError("Ghalat setting")
         store(SETTINGS, {**settings(), d["name"]: bool(d["value"])})
     elif name == "stop":
